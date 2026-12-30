@@ -4,7 +4,7 @@ import { LEVELS } from '../src/levels.js'; import { solve } from './solver.js';
 const out = process.argv[2]; const srv = await preview({ preview: { port: 4181, strictPort: true, host: '127.0.0.1' }, logLevel: 'silent' });
 const br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const p = await (await br.newContext({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 2, hasTouch: true })).newPage();
-p.on('pageerror', e => console.log('ERR', e)); await p.goto('http://127.0.0.1:4181/#dev'); await p.click('[data-act="region-no"]');
+p.on('pageerror', e => console.log('ERR', e)); await p.goto('http://127.0.0.1:4181/#dev');
 for (const [i, q] of [[3, 'low'], [7, 'medium'], [9, 'high']]) {
   const r = solve(LEVELS[i]); await p.evaluate(([i, q, g]) => { dev.save.data.quality = q; dev.view.q = q; dev.bot = () => [0, 0]; dev.begin(i); dev.view.resize(); dev.sim.ghosts.push(...g); dev.view.load(dev.sim); }, [i, q, r.ghosts]);
   const fps = await p.evaluate(() => new Promise(ok => { let n = 0, t0 = performance.now(); const f = t => { n++; t - t0 > 5000 ? ok(n / 5) : requestAnimationFrame(f); }; requestAnimationFrame(f); }));

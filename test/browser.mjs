@@ -7,13 +7,14 @@ const br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11'
 let bad = 0; const errs = [];
 async function page(q) {
   const c = await br.newContext({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 2, hasTouch: true }), p = await c.newPage();
+  await c.addInitScript(() => { try { const d = JSON.parse(localStorage.tlc || '{}'); d.guest = true; localStorage.tlc = JSON.stringify(d); } catch { /* ignore */ } });
   p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (['error', 'warning'].includes(m.type())) errs.push(m.text()); });
   await p.goto('http://127.0.0.1:4179/#dev'); await p.waitForFunction(() => window.dev); return p;
 }
 async function play(ids, q) {
   const p = await page(); 
   if (ids[0] === 0) { await p.screenshot({ path: `${out}/consent.png` }); console.log('gpu:', await p.evaluate(() => { const g = dev.view.r.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e && g.getParameter(e.UNMASKED_RENDERER_WEBGL); })); }
-  await p.click('[data-act="region-no"]'); if (ids[0] === 0) await p.screenshot({ path: `${out}/home.png` });
+  if (ids[0] === 0) await p.screenshot({ path: `${out}/home.png` });
   await p.evaluate(q => { dev.save.data.quality = q; dev.view.setQuality(q); }, q);
   for (const i of ids) {
     const r = solve(LEVELS[i]);

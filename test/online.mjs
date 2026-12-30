@@ -14,7 +14,7 @@ let bad = 0; const ok = (c, n) => { console.log(c ? 'ok  ' : 'FAIL', n); if (!c)
 const act = a => p.click(`[data-act="${a}"]`), shot = async n => { await p.waitForTimeout(350); await p.screenshot({ path: `${out}/${n}.png` }); }, fill = (s, v) => p.fill(s, v);
 const win = async () => { const r = solve(LEVELS[0]); await p.evaluate(inputs => { dev.speed = 10; let k = 0, w = null; const f = inputs.map(m => m.flatMap(d => Array(20).fill(d))); dev.bot = () => { if (w === dev.sim) return [0, 0]; const i = dev.sim.tick; if (i >= f[k].length) { if (k < f.length - 1) { w = dev.sim; k++; queueMicrotask(() => dev.keep()); } return [0, 0]; } return f[k][i]; }; dev.begin(0); }, r.inputs); await p.waitForFunction(() => dev.mode === 'end' && dev.sim.state === 'won'); };
 
-await p.goto('http://127.0.0.1:4184/#dev', { timeout: 20000 }); await p.waitForFunction(() => window.dev); await act('region-no'); await shot('home');
+await p.goto('http://127.0.0.1:4184/#dev', { timeout: 20000 }); await p.waitForFunction(() => window.dev); await act('guest'); await shot('home');
 ok(await p.evaluate(() => document.querySelector('.box').getBoundingClientRect().height <= innerHeight), 'home fits a small phone');
 await win(); await p.waitForTimeout(1300); ok(!redis.db.accts, 'a guest win sends nothing online'); await shot('win');
 // Make an account, filling the area from GPS.

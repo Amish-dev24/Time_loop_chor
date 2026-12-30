@@ -11,16 +11,20 @@ export const topTen = async level => (await call('/records?level=' + level)).top
 const score = r => r[0] * 10 + r[1];
 export function bestRun(save, level, ticks, ghosts) { const o = save.data.runs[level]; if (!o || score([ticks, ghosts]) < score(o)) { save.data.runs[level] = [ticks, ghosts]; return true; } return false; }
 const mergeStars = (save, server) => { const s = save.data.stars; for (const [k, v] of Object.entries(server || {})) if (!(s[k] >= v)) s[k] = +v; };
-function land(save, j) { save.data.acct = { token: j.token, name: j.name }; mergeStars(save, j.stars); save.data.sent = {}; save.data.starsDirty = true; save.write(); }
+function land(save, j) { save.data.acct = { token: j.token, name: j.name }; if (j.area) save.data.located = 'yes'; mergeStars(save, j.stars); save.data.sent = {}; save.data.starsDirty = true; save.write(); }
 const forget = save => { save.data.acct = null; save.data.sent = {}; save.write(); };
 
 export async function signup(save, f) {
-  try { land(save, await call('/account', { do: 'signup', user: f.user, pass: f.pass, area: f.area, lat: f.lat, lng: f.lng, stars: save.data.stars })); flush(save, f.v); return { ok: true }; }
+  try { land(save, await call('/account', { do: 'signup', user: f.user, pass: f.pass, stars: save.data.stars })); flush(save, f.v); return { ok: true }; }
   catch (e) { return { ok: false, error: e.status === 409 ? 'taken' : e.status === 400 ? (/pass/.test(e.message) ? 'badpass' : 'baduser') : 'net' }; }
 }
 export async function login(save, f) {
   try { land(save, await call('/account', { do: 'login', user: f.user, pass: f.pass, stars: save.data.stars })); flush(save, f.v); return { ok: true }; }
   catch (e) { return { ok: false, error: e.status === 401 ? 'wrong' : e.status === 400 ? 'baduser' : 'net' }; }
+}
+export async function setLocation(save, loc) {
+  try { const j = await call('/account', { do: 'locate', token: save.data.acct?.token, area: loc.area, lat: loc.lat, lng: loc.lng }); save.data.located = 'yes'; save.write(); return j.area || ''; }
+  catch (e) { if (e.status === 401) forget(save); throw e; }
 }
 export async function logout(save) { const tk = save.data.acct?.token; forget(save); try { if (tk) await call('/account', { do: 'logout', token: tk }); } catch { /* fine */ } }
 export async function delAccount(save) { const tk = save.data.acct?.token; try { if (tk) await call('/account', { do: 'delete', token: tk }); forget(save); return true; } catch { return false; } }

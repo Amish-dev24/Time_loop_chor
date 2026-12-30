@@ -3,10 +3,9 @@ const P = (m, o, h = {}) => m.POST(new Request('http://x/', { method: 'POST', bo
 assert.equal((await G(rec, '?level=0')).status, 503); const r = await fakeRedis();
 
 // Accounts
-let [s, j] = await jget(await P(acct, { do: 'signup', user: 'Ali', pass: 'secret1', area: 'Lahore, Johar Town', lat: 31.46789, lng: 74.26543 }));
+let [s, j] = await jget(await P(acct, { do: 'signup', user: 'Ali', pass: 'secret1' }));
 assert.equal(s, 200); assert.match(j.token, /^[0-9a-f]{48}$/); assert.equal(j.name, 'Ali'); const ali = j.token;
 assert.ok(!JSON.stringify(r.db).includes('secret1'), 'password never stored as text');
-assert.equal(r.db['acct:u_1'].lat, '31.47', 'coordinates are coarsened to ~1km');
 assert.equal((await P(acct, { do: 'signup', user: 'ALI', pass: 'other1' })).status, 409, 'username is unique, case-insensitive');
 for (const bad of [{ do: 'signup', user: 'me', pass: 'secret1' }, { do: 'signup', user: 'Sana', pass: '123' }, { do: 'signup', user: 'bad name!', pass: 'secret1' }]) assert.equal((await P(acct, bad)).status, 400);
 assert.equal((await P(acct, { do: 'login', user: 'Ali', pass: 'nope' })).status, 401);
@@ -21,6 +20,11 @@ j = await (await run(sana, 500)).json(); assert.equal(j.top[0].name, 'Sana'); as
 const txt = await (await G(rec, '?level=0')).text(); assert.ok(!txt.includes('u_1') && !txt.includes(ali), 'player id is never sent to the board');
 for (const bad of [run(ali, 60), run(ali, 600, { ghosts: 3 }), run(ali, 600, { level: 99 }), run('deadbeef'.repeat(6), 600)]) { const st = (await bad).status; assert.ok(st === 400 || st === 401, 'rejected bad run: ' + st); }
 
+// Location: taken only on the separate 'locate' action, coarsened, and returned by login afterwards.
+assert.equal((await P(acct, { do: 'locate', token: 'bad'.repeat(16), area: 'x' })).status, 401, 'locate needs a session');
+[s, j] = await jget(await P(acct, { do: 'locate', token: ali, area: 'Karachi, Clifton', lat: 24.81234, lng: 67.02987 }));
+assert.equal(s, 200); assert.equal(r.db['acct:u_1'].area, 'Karachi, Clifton'); assert.equal(r.db['acct:u_1'].lat, '24.81', 'exact point is never stored');
+[s, j] = await jget(await P(acct, { do: 'login', user: 'Ali', pass: 'secret1' })); assert.equal(j.area, 'Karachi, Clifton', 'login tells the app the area is already set');
 // Stars sync keeps the best of both sides.
 j = await (await P(acct, { do: 'stars', token: ali2, stars: { 0: 1, 2: 3 } })).json(); assert.deepEqual(j.stars, { 0: 3, 1: 2, 2: 3 }, 'stars merge, never go down');
 
@@ -32,7 +36,7 @@ console.log('ok   accounts, records, suggestions');
 
 // Admin: players and logs. Logs show the IP while it lives, "—" once its key is gone.
 assert.equal((await G(acct)).status, 401); assert.equal((await G(logs)).status, 401);
-const players = await (await G(acct, '', { 'x-key': 'k' })).json(); assert.equal(players.length, 2); assert.ok(players.every(p => !('pass' in p))); assert.equal(players.find(p => p.name === 'Ali').area, 'Lahore, Johar Town');
+const players = await (await G(acct, '', { 'x-key': 'k' })).json(); assert.equal(players.length, 2); assert.ok(players.every(p => !('pass' in p))); assert.equal(players.find(p => p.name === 'Ali').area, 'Karachi, Clifton');
 let lg = await (await G(logs, '', { 'x-key': 'k' })).json(); const signup = lg.find(x => x.ev === 'signup' && x.name === 'Ali');
 assert.ok(signup && signup.ip === '203.0.113.7', 'signup is logged with its IP'); assert.ok(lg.some(x => x.ev === 'login-fail'));
 for (const k of Object.keys(r.db)) if (k.startsWith('ip:')) delete r.db[k]; // simulate the 30-day expiry

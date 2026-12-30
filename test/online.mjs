@@ -18,11 +18,14 @@ await p.goto('http://127.0.0.1:4184/#dev', { timeout: 20000 }); await p.waitForF
 ok(await p.evaluate(() => document.querySelector('.box').getBoundingClientRect().height <= innerHeight), 'home fits a small phone');
 await win(); await p.waitForTimeout(1300); ok(!redis.db.accts, 'a guest win sends nothing online'); await shot('win');
 // Make an account, filling the area from GPS.
-await act('account'); await shot('signup'); ok(await p.locator('#loc').isVisible(), 'signup has a locate button');
-await act('locate'); await p.waitForFunction(() => /Mil gaya|Found/.test(document.querySelector('#loc span').textContent)); ok((await p.inputValue('#area')).includes('Johar Town'), 'area filled from location');
-await fill('#u', 'Amish'); await fill('#pw', 'chor123'); await act('do-signup'); await p.waitForSelector('#board'); await p.waitForSelector('#board li, #board p');
-ok(redis.db['acct:u_1'] && redis.db['acct:u_1'].lat === '31.47', 'account saved with coarse coordinates, not exact');
+await act('account'); await shot('signup'); ok(await p.locator('#u').isVisible(), 'signup asks only for a username and password');
+await fill('#u', 'Amish'); await fill('#pw', 'chor123'); await act('do-signup');
+await p.waitForSelector('[data-act="consent-yes"]'); ok(true, 'consent screen shown after signup'); await shot('consent');
+ok(!redis.db['acct:u_1'].area, 'no location stored until the player agrees');
 ok(!JSON.stringify(redis.db).includes('chor123'), 'password is not stored as text');
+await act('consent-yes'); await p.waitForSelector('#board'); await p.waitForFunction(() => dev.save.data.located === 'yes');
+ok(redis.db['acct:u_1'].lat === '31.47', 'after consent, coarse coordinates are stored, never the exact point');
+ok(redis.db['acct:u_1'].area.includes('Johar Town'), 'area name came from the location, no typing');
 await win(); await p.waitForFunction(() => /1/.test(document.getElementById('rank')?.textContent || '')); ok(true, 'record submitted, rank shown'); await act('records'); await p.waitForSelector('#board .you'); ok((await p.textContent('#board .you')) === 'Amish', 'own name highlighted on the board'); await shot('board');
 // Log out, then log back in; stars and account return.
 await act('account'); await act('logout'); await p.waitForSelector('.home'); ok(await p.evaluate(() => !dev.save.data.acct), 'logged out locally');

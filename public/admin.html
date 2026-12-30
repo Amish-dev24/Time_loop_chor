@@ -23,7 +23,7 @@ let data={};
 async function get(p){const r=await fetch('/api/'+p,{headers:{'x-key':$('k').value}});if(!r.ok)throw Error(r.status===401?'Admin key ghalat hai.':'Server tayyar nahi ('+r.status+'). Upstash jura hai? Redeploy kiya?');return r.json()}
 function table(rows,cols){const t=el('table');const h=el('tr');cols.forEach(c=>h.append(el('th',0,c[0])));t.append(h);rows.forEach(r=>{const tr=el('tr');cols.forEach(c=>tr.append(el('td',0,c[1](r))));t.append(tr)});return t}
 function render(){
-  $('players').replaceChildren(el('p',0,data.players.length+' players'), table(data.players,[['Naam',r=>r.name],['Area',r=>r.area||'-'],['Bana',r=>when(r.created)],['Aakhri khel',r=>when(r.seen)],['Lat,Lng',r=>r.lat!=null?r.lat+', '+r.lng:'-']]));
+  $('players').replaceChildren(el('p',0,data.players.length+' players'), table(data.players,[['Naam',r=>r.name],['Email',r=>r.email||'-'],['Area',r=>r.area||'-'],['Bana',r=>when(r.created)],['Aakhri khel',r=>when(r.seen)],['Lat,Lng',r=>r.lat!=null?r.lat+', '+r.lng:'-']]));
   $('ideas').replaceChildren(el('p',0,data.ideas.length+' suggestions'),...data.ideas.map(x=>{const d=el('div','it',x.text);d.prepend(el('small',0,(x.name||'Bina naam')+' · '+when(x.at)+' · v'+(x.v||'?')));return d}));
   $('areas').replaceChildren(table(data.areas,[['Area',r=>r.area],['Players',r=>r.players],['Din',r=>r.playerDays]]));
   $('logs').replaceChildren(el('p',0,'Aakhri 500. IP sirf 30 din rehta hai, phir "-" ho jata hai.'),table(data.logs,[['Kab',r=>when(r.at)],['Kaam',r=>r.ev],['Naam',r=>r.name||'-'],['Area',r=>r.area||'-'],['IP',r=>r.ip||'-']]));

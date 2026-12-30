@@ -10,6 +10,7 @@ export const guard = fn => async req => {
 // Validation.
 export const goodId = id => typeof id === 'string' && /^[0-9a-f-]{32,36}$/.test(id);
 export const goodUser = u => typeof u === 'string' && /^[A-Za-z0-9._-]{3,16}$/.test(u);
+export const goodEmail = e => typeof e === 'string' && e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 export const goodPw = p => typeof p === 'string' && p.length >= 6 && p.length <= 64;
 export const lc = u => u.toLowerCase();
 export const nick = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim() : '';

@@ -15,12 +15,12 @@ function land(save, j) { save.data.acct = { token: j.token, name: j.name }; if (
 const forget = save => { save.data.acct = null; save.data.sent = {}; save.write(); };
 
 export async function signup(save, f) {
-  try { land(save, await call('/account', { do: 'signup', user: f.user, pass: f.pass, stars: save.data.stars })); flush(save, f.v); return { ok: true }; }
-  catch (e) { return { ok: false, error: e.status === 409 ? 'taken' : e.status === 400 ? (/pass/.test(e.message) ? 'badpass' : 'baduser') : 'net' }; }
+  try { land(save, await call('/account', { do: 'signup', email: f.email, pass: f.pass, name: f.name, stars: save.data.stars })); flush(save, f.v); return { ok: true }; }
+  catch (e) { return { ok: false, error: e.status === 409 ? 'taken' : e.status === 400 ? (/pass/.test(e.message) ? 'badpass' : /name/.test(e.message) ? 'badname' : 'bademail') : 'net' }; }
 }
 export async function login(save, f) {
-  try { land(save, await call('/account', { do: 'login', user: f.user, pass: f.pass, stars: save.data.stars })); flush(save, f.v); return { ok: true }; }
-  catch (e) { return { ok: false, error: e.status === 401 ? 'wrong' : e.status === 400 ? 'baduser' : 'net' }; }
+  try { land(save, await call('/account', { do: 'login', email: f.email, pass: f.pass, stars: save.data.stars })); flush(save, f.v); return { ok: true }; }
+  catch (e) { return { ok: false, error: e.status === 401 ? 'wrong' : 'net' }; }
 }
 export async function setLocation(save, loc) {
   try { const j = await call('/account', { do: 'locate', token: save.data.acct?.token, area: loc.area, lat: loc.lat, lng: loc.lng }); save.data.located = 'yes'; save.write(); return j.area || ''; }

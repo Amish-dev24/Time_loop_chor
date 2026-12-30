@@ -18,8 +18,8 @@ await p.goto('http://127.0.0.1:4184/#dev', { timeout: 20000 }); await p.waitForF
 ok(await p.evaluate(() => document.querySelector('.box').getBoundingClientRect().height <= innerHeight), 'home fits a small phone');
 await win(); await p.waitForTimeout(1300); ok(!redis.db.accts, 'a guest win sends nothing online'); await shot('win');
 // Make an account, filling the area from GPS.
-await act('account'); await shot('signup'); ok(await p.locator('#u').isVisible(), 'signup asks only for a username and password');
-await fill('#u', 'Amish'); await fill('#pw', 'chor123'); await act('do-signup');
+await act('account'); await shot('signup'); ok(await p.locator('#em').isVisible(), 'signup asks for an email, password and name');
+await fill('#em', 'amish@test.com'); await fill('#pw', 'chor123'); await fill('#nm', 'Amish'); await act('do-signup');
 await p.waitForSelector('[data-act="consent-yes"]'); ok(true, 'consent screen shown after signup'); await shot('consent');
 ok(!redis.db['acct:u_1'].area, 'no location stored until the player agrees');
 ok(!JSON.stringify(redis.db).includes('chor123'), 'password is not stored as text');
@@ -29,12 +29,12 @@ ok(redis.db['acct:u_1'].area.includes('Johar Town'), 'area name came from the lo
 await win(); await p.waitForFunction(() => /1/.test(document.getElementById('rank')?.textContent || '')); ok(true, 'record submitted, rank shown'); await act('records'); await p.waitForSelector('#board .you'); ok((await p.textContent('#board .you')) === 'Amish', 'own name highlighted on the board'); await shot('board');
 // Log out, then log back in; stars and account return.
 await act('account'); await act('logout'); await p.waitForSelector('.home'); ok(await p.evaluate(() => !dev.save.data.acct), 'logged out locally');
-await act('records'); await act('account'); await act('auth-login'); await fill('#u', 'amish'); await fill('#pw', 'wrong!!'); await act('do-login'); await p.waitForFunction(() => /ghalat|Wrong/.test(document.getElementById('err')?.textContent || '')); ok(true, 'wrong password is refused');
+await act('records'); await act('account'); await act('auth-login'); await fill('#em', 'amish@test.com'); await fill('#pw', 'wrong!!'); await act('do-login'); await p.waitForFunction(() => /ghalat|Wrong/.test(document.getElementById('err')?.textContent || '')); ok(true, 'wrong password is refused');
 await fill('#pw', 'chor123'); await act('do-login'); await p.waitForSelector('#board'); ok(await p.evaluate(() => dev.save.data.acct?.name === 'Amish'), 'logged back in');
 // Suggestion from a logged-in player carries the username.
 await act('back'); await act('idea'); await fill('#tx', 'Aur levels chahiye <b>please</b>'); await act('idea-ok'); for (let i = 0; i < 40 && !redis.db.ideas; i++) await p.waitForTimeout(100); ok(JSON.parse(redis.db.ideas[0]).name === 'Amish', 'suggestion tagged with the account name');
 // Admin page: players and logs.
-await p.goto('http://127.0.0.1:4184/admin.html'); await fill('#k', 'k'); await p.click('#f button'); await p.waitForSelector('#players table'); ok((await p.textContent('#players')).includes('Amish') && (await p.textContent('#players')).includes('Johar Town'), 'admin lists the player and area');
+await p.goto('http://127.0.0.1:4184/admin.html'); await fill('#k', 'k'); await p.click('#f button'); await p.waitForSelector('#players table'); ok((await p.textContent('#players')).includes('amish@test.com') && (await p.textContent('#players')).includes('Johar Town'), 'admin lists the email and area');
 await p.click('[data-t="logs"]'); await p.waitForSelector('#logs table'); ok(/signup/.test(await p.textContent('#logs')) && /198\.51\.100\.5/.test(await p.textContent('#logs')), 'admin logs show events and IP'); await shot('admin');
 // Delete the account.
 await p.goto('http://127.0.0.1:4184/#dev'); await p.waitForFunction(() => window.dev); await act('records'); await act('account'); await act('del-acct'); await act('del-yes'); await p.waitForSelector('.home'); ok(await p.evaluate(() => !dev.save.data.acct), 'account deleted, back to guest'); ok(!redis.db['acct:u_1'], 'account gone from the database');

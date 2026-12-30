@@ -1,0 +1,9 @@
+.tools
+android
+node_modules
+dist
+test
+*.apk
+*.keystore
+signing.properties
+.env*

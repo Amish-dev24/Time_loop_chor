@@ -1,0 +1,12 @@
+import assert from 'node:assert'; import * as rec from '../api/records.js'; import * as idea from '../api/ideas.js'; import { fakeRedis } from './fake-redis.mjs';
+const A = 'a'.repeat(32), B = 'b'.repeat(32), post = (m, o, raw) => m.POST(new Request('http://x/', { method: 'POST', body: raw ?? JSON.stringify(o) })), get = (m, q = '', h = {}) => m.GET(new Request('http://x/' + q, { headers: h }));
+assert.equal((await get(rec, '?level=0')).status, 503); const r = await fakeRedis(), run = (id, name, ticks, o = {}) => post(rec, { id, name, level: 0, ticks, ghosts: 1, ...o });
+assert.equal((await (await run(A, 'Ali', 600)).json()).rank, 1); assert.equal((await (await run(B, '<b>Sana</b>', 500)).json()).rank, 1);
+let j = await (await run(A, 'Ali', 900)).json(); assert.equal(j.rank, 2); assert.equal(j.top[1].time, 10); assert.equal(j.top[0].name, 'bSanab');
+const text = await (await get(rec, '?level=0')).text(); assert.ok(!text.includes(A) && !text.includes(B));
+for (const bad of [run(A, 'Ali', 60), run(A, 'Ali', 1801), run(A, 'Ali', 600, { ghosts: 0 }), run(A, 'Ali', 600, { ghosts: 3 }), run(A, 'x', 600), run('zz', 'Ali', 600), run(A, 'Ali', 600, { level: 10 }), run(A, 'Ali', '600'), post(rec, 0, 'null'), post(rec, 0, '{'), get(rec), get(rec, '?level=1.5')]) assert.equal((await bad).status, 400);
+console.log('ok   online records');
+assert.equal((await post(idea, { id: A, name: 'Ali', text: ' Naye level chahiye \u{1F3AE} ', v: '1' })).status, 200); assert.equal((await post(idea, { id: A, text: 'a' })).status, 400); assert.equal((await get(idea)).status, 401);
+j = await (await get(idea, '', { 'x-key': 'k' })).json(); assert.equal(j[0].text, 'Naye level chahiye \u{1F3AE}'); assert.equal(j[0].name, 'Ali'); assert.ok(!('id' in j[0]));
+for (let i = 0; i < 9; i++) await post(idea, { id: A, text: 'spam' }); assert.equal((await post(idea, { id: A, text: 'spam' })).status, 429); assert.equal((await post(idea, { id: B, text: 'theek' })).status, 200);
+assert.equal((await idea.OPTIONS(new Request('http://x/', { method: 'OPTIONS' }))).status, 204); r.close(); console.log('ok   suggestions');

@@ -1,0 +1,11 @@
+node_modules
+dist
+.tools
+*.apk
+*.keystore
+
+signing.properties
+server/node_modules
+.vercel
+.env*
+shots

@@ -1,0 +1,1 @@
+{ "framework": "vite", "buildCommand": "VITE_API_URL=/api vite build", "outputDirectory": "dist" }

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Time Loop Chor</string>
+    <string name="title_activity_main">Time Loop Chor</string>
+    <string name="package_name">com.timeloopchor.game</string>
+    <string name="custom_url_scheme">com.timeloopchor.game</string>
+</resources>

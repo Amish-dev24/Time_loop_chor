@@ -43,6 +43,11 @@ for (const k of Object.keys(r.db)) if (k.startsWith('ip:')) delete r.db[k]; // s
 lg = await (await G(logs, '', { 'x-key': 'k' })).json(); assert.ok(lg.every(x => x.ip === ''), 'IP is gone after expiry, the event stays');
 
 // Delete removes the account and its record, and frees the username.
+// Admin can delete any account by id (needs the admin key, not a session).
+{ const list = await (await G(acct, '', { 'x-key': 'k' })).json(); const victim = list.find(x => x.name === 'Sana');
+  assert.ok(victim && victim.id, 'admin list carries the id'); assert.equal((await P(acct, { do: 'admin-delete', id: victim.id })).status, 401, 'admin-delete needs the key');
+  assert.equal((await P(acct, { do: 'admin-delete', id: victim.id }, { 'x-key': 'k' })).status, 200, 'admin deletes by key');
+  const after = await (await G(acct, '', { 'x-key': 'k' })).json(); assert.ok(!after.some(x => x.name === 'Sana'), 'admin-deleted player is gone'); }
 await P(acct, { do: 'delete', token: ali2 }); assert.equal((await P(acct, { do: 'login', email: 'ali@test.com', pass: 'secret1' })).status, 401);
 assert.equal((await P(acct, { do: 'signup', email: 'ali@test.com', pass: 'again1', name: 'Ali' })).status, 200, 'freed email can be used again');
 j = await (await G(rec, '?level=0')).json(); assert.ok(!j.top.some(x => x.name === 'Ali'), 'deleted player left the board');

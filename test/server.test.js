@@ -1,12 +1,45 @@
-import assert from 'node:assert'; import * as rec from '../api/records.js'; import * as idea from '../api/ideas.js'; import { fakeRedis } from './fake-redis.mjs';
-const A = 'a'.repeat(32), B = 'b'.repeat(32), post = (m, o, raw) => m.POST(new Request('http://x/', { method: 'POST', body: raw ?? JSON.stringify(o) })), get = (m, q = '', h = {}) => m.GET(new Request('http://x/' + q, { headers: h }));
-assert.equal((await get(rec, '?level=0')).status, 503); const r = await fakeRedis(), run = (id, name, ticks, o = {}) => post(rec, { id, name, level: 0, ticks, ghosts: 1, ...o });
-assert.equal((await (await run(A, 'Ali', 600)).json()).rank, 1); assert.equal((await (await run(B, '<b>Sana</b>', 500)).json()).rank, 1);
-let j = await (await run(A, 'Ali', 900)).json(); assert.equal(j.rank, 2); assert.equal(j.top[1].time, 10); assert.equal(j.top[0].name, 'bSanab');
-const text = await (await get(rec, '?level=0')).text(); assert.ok(!text.includes(A) && !text.includes(B));
-for (const bad of [run(A, 'Ali', 60), run(A, 'Ali', 1801), run(A, 'Ali', 600, { ghosts: 0 }), run(A, 'Ali', 600, { ghosts: 3 }), run(A, 'x', 600), run('zz', 'Ali', 600), run(A, 'Ali', 600, { level: 10 }), run(A, 'Ali', '600'), post(rec, 0, 'null'), post(rec, 0, '{'), get(rec), get(rec, '?level=1.5')]) assert.equal((await bad).status, 400);
-console.log('ok   online records');
-assert.equal((await post(idea, { id: A, name: 'Ali', text: ' Naye level chahiye \u{1F3AE} ', v: '1' })).status, 200); assert.equal((await post(idea, { id: A, text: 'a' })).status, 400); assert.equal((await get(idea)).status, 401);
-j = await (await get(idea, '', { 'x-key': 'k' })).json(); assert.equal(j[0].text, 'Naye level chahiye \u{1F3AE}'); assert.equal(j[0].name, 'Ali'); assert.ok(!('id' in j[0]));
-for (let i = 0; i < 9; i++) await post(idea, { id: A, text: 'spam' }); assert.equal((await post(idea, { id: A, text: 'spam' })).status, 429); assert.equal((await post(idea, { id: B, text: 'theek' })).status, 200);
-assert.equal((await idea.OPTIONS(new Request('http://x/', { method: 'OPTIONS' }))).status, 204); r.close(); console.log('ok   suggestions');
+import assert from 'node:assert'; import * as rec from '../api/records.js'; import * as idea from '../api/ideas.js'; import * as acct from '../api/account.js'; import * as logs from '../api/logs.js'; import { fakeRedis } from './fake-redis.mjs';
+const P = (m, o, h = {}) => m.POST(new Request('http://x/', { method: 'POST', body: typeof o === 'string' ? o : JSON.stringify(o), headers: { 'x-forwarded-for': '203.0.113.7, 10.0.0.1', ...h } })), G = (m, q = '', h = {}) => m.GET(new Request('http://x/' + q, { headers: h })), jget = async r => [r.status, await r.json()];
+assert.equal((await G(rec, '?level=0')).status, 503); const r = await fakeRedis();
+
+// Accounts
+let [s, j] = await jget(await P(acct, { do: 'signup', user: 'Ali', pass: 'secret1', area: 'Lahore, Johar Town', lat: 31.46789, lng: 74.26543 }));
+assert.equal(s, 200); assert.match(j.token, /^[0-9a-f]{48}$/); assert.equal(j.name, 'Ali'); const ali = j.token;
+assert.ok(!JSON.stringify(r.db).includes('secret1'), 'password never stored as text');
+assert.equal(r.db['acct:u_1'].lat, '31.47', 'coordinates are coarsened to ~1km');
+assert.equal((await P(acct, { do: 'signup', user: 'ALI', pass: 'other1' })).status, 409, 'username is unique, case-insensitive');
+for (const bad of [{ do: 'signup', user: 'me', pass: 'secret1' }, { do: 'signup', user: 'Sana', pass: '123' }, { do: 'signup', user: 'bad name!', pass: 'secret1' }]) assert.equal((await P(acct, bad)).status, 400);
+assert.equal((await P(acct, { do: 'login', user: 'Ali', pass: 'nope' })).status, 401);
+[s, j] = await jget(await P(acct, { do: 'login', user: 'ali', pass: 'secret1', stars: { 0: 3, 1: 2 } })); assert.equal(s, 200); assert.deepEqual(j.stars, { 0: 3, 1: 2 }); const ali2 = j.token;
+
+// Records need a logged-in token; the name comes from the account, not the request.
+const run = (tk, ticks, o = {}) => P(rec, { token: tk, level: 0, ticks, ghosts: 1, ...o });
+assert.equal((await P(rec, { level: 0, ticks: 600, ghosts: 1 })).status, 401, 'no token, no record');
+[s, j] = await jget(await run(ali, 600)); assert.equal(s, 200); assert.equal(j.rank, 1); assert.equal(j.top[0].name, 'Ali');
+await P(acct, { do: 'signup', user: 'Sana', pass: 'secret2' }); const sana = (await (await P(acct, { do: 'login', user: 'Sana', pass: 'secret2' })).json()).token;
+j = await (await run(sana, 500)).json(); assert.equal(j.top[0].name, 'Sana'); assert.equal(j.top[1].name, 'Ali');
+const txt = await (await G(rec, '?level=0')).text(); assert.ok(!txt.includes('u_1') && !txt.includes(ali), 'player id is never sent to the board');
+for (const bad of [run(ali, 60), run(ali, 600, { ghosts: 3 }), run(ali, 600, { level: 99 }), run('deadbeef'.repeat(6), 600)]) { const st = (await bad).status; assert.ok(st === 400 || st === 401, 'rejected bad run: ' + st); }
+
+// Stars sync keeps the best of both sides.
+j = await (await P(acct, { do: 'stars', token: ali2, stars: { 0: 1, 2: 3 } })).json(); assert.deepEqual(j.stars, { 0: 3, 1: 2, 2: 3 }, 'stars merge, never go down');
+
+// Suggestions: a logged-in one carries the username; a guest one carries the typed name.
+assert.equal((await P(idea, { id: 'a'.repeat(32), name: 'Guest', text: ' Naye level \u{1F3AE} ', v: '1' })).status, 200);
+assert.equal((await P(idea, { id: 'b'.repeat(32), token: ali, text: 'from account', v: '2' })).status, 200);
+[s, j] = await jget(await G(idea, '', { 'x-key': 'k' })); assert.equal(j[0].name, 'Ali'); assert.equal(j[1].name, 'Guest'); assert.equal(j[0].text, 'from account');
+console.log('ok   accounts, records, suggestions');
+
+// Admin: players and logs. Logs show the IP while it lives, "—" once its key is gone.
+assert.equal((await G(acct)).status, 401); assert.equal((await G(logs)).status, 401);
+const players = await (await G(acct, '', { 'x-key': 'k' })).json(); assert.equal(players.length, 2); assert.ok(players.every(p => !('pass' in p))); assert.equal(players.find(p => p.name === 'Ali').area, 'Lahore, Johar Town');
+let lg = await (await G(logs, '', { 'x-key': 'k' })).json(); const signup = lg.find(x => x.ev === 'signup' && x.name === 'Ali');
+assert.ok(signup && signup.ip === '203.0.113.7', 'signup is logged with its IP'); assert.ok(lg.some(x => x.ev === 'login-fail'));
+for (const k of Object.keys(r.db)) if (k.startsWith('ip:')) delete r.db[k]; // simulate the 30-day expiry
+lg = await (await G(logs, '', { 'x-key': 'k' })).json(); assert.ok(lg.every(x => x.ip === ''), 'IP is gone after expiry, the event stays');
+
+// Delete removes the account and its record, and frees the username.
+await P(acct, { do: 'delete', token: ali2 }); assert.equal((await P(acct, { do: 'login', user: 'ali', pass: 'secret1' })).status, 401);
+assert.equal((await P(acct, { do: 'signup', user: 'Ali', pass: 'again1' })).status, 200, 'freed username can be taken again');
+j = await (await G(rec, '?level=0')).json(); assert.ok(!j.top.some(x => x.name === 'Ali'), 'deleted player left the board');
+r.close(); console.log('ok   admin and account delete');

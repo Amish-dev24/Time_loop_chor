@@ -23,8 +23,8 @@ svg{display:block}
 #dots{display:flex;gap:5px}#dots i{width:18px;height:6px;border-radius:3px;background:#2a123830}#dots .done{background:#1fae74}#dots .now{background:#f08a1c}
 #hand{position:fixed;left:15vw;bottom:20vh;width:110px;height:110px;border-radius:50%;border:3px dashed #ffffffb0;pointer-events:none}#hand i{position:absolute;inset:28px;border-radius:50%;background:#fff;opacity:.9;animation:drag 1.8s ease-in-out infinite}@keyframes drag{0%,15%{transform:none}60%,80%{transform:translateX(42px)}}
 #panel{position:fixed;inset:0;display:none;overflow:auto;touch-action:pan-y;padding:12px var(--r) 12px var(--l)}
-#panel.on{display:grid;justify-items:center;align-items:center;background:radial-gradient(circle,#1a0f3066,#1a0f30d9)}
-.box{margin:auto;width:min(480px,100%);padding:18px 24px 20px;text-align:center;border-radius:28px;background:var(--night);border:3px solid var(--gold);animation:in .22s ease-out}.wide .box,.late .box{width:min(680px,100%)}
+#panel.on{display:grid;justify-items:center;align-content:safe center;background:radial-gradient(circle,#1a0f3066,#1a0f30d9)}
+.box{margin:0 auto;width:min(480px,100%);padding:18px 24px 20px;text-align:center;border-radius:28px;background:var(--night);border:3px solid var(--gold);animation:in .22s ease-out}.wide .box,.late .box{width:min(680px,100%)}
 @keyframes in{from{transform:scale(.94);opacity:0}}.late .box{animation-delay:.45s;animation-fill-mode:backwards}
 .home .box{background:none;border:0;padding:0}.home.on{background:radial-gradient(circle,#1a0f30a6,#1a0f3080)}
 h1{font-weight:800;line-height:.82;margin-bottom:12px;color:#fff;text-shadow:0 4px 0 #140827}h1 span{display:block;font-size:clamp(34px,11vh,58px)}h1 b{display:block;font-size:clamp(64px,24vh,120px);color:var(--gold);text-shadow:0 6px 0 #b0480f}
@@ -47,6 +47,8 @@ input,textarea{width:100%;display:block;font:inherit;font-size:18px;color:var(--
 #board{min-height:140px;display:grid;align-items:center;margin-bottom:12px}#board p{margin:0 auto}#board ol{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column;gap:5px 10px}
 #board li{display:flex;align-items:center;gap:8px;padding:3px 12px;border-radius:12px;background:#3a2363;text-align:left;min-width:0}#board li b{color:var(--gold);width:20px}#board span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#board i,#board em{font-style:normal}#board i{display:flex;align-items:center;gap:3px;color:#7fe6ff}#board i svg{width:16px}#board em{font-variant-numeric:tabular-nums}
 @media(max-height:380px){.home h1 b{font-size:62px}.home h1 span{font-size:30px}.home h1{margin-bottom:4px}.home p{margin-bottom:8px;font-size:16px}.home .stack{gap:7px}}
+/* Landscape phones are short: shrink the dialogs so forms never clip or need scrolling. */
+@media(max-height:470px){#panel{padding-top:8px;padding-bottom:8px}.box{padding:12px 20px 14px;border-radius:20px}h2{font-size:clamp(22px,7vh,30px);margin-bottom:4px}.box p{margin-bottom:8px}input,textarea{font-size:16px;padding:8px 13px;margin-bottom:8px}.fine{padding:7px 11px;margin-bottom:8px}.stack{gap:8px}.row{gap:8px}.btn{min-height:44px;padding-top:5px;padding-bottom:6px}.btn.main{min-height:48px;font-size:18px}.stack>.main{min-width:200px}.sets,.legend{margin:4px 0 8px}.loc{margin-bottom:8px}}
 .loc{display:flex;gap:8px;margin-bottom:14px}.loc input{margin:0;flex:1}.loc .btn{flex:none;min-height:0;padding:8px 14px}
 .fine{font-size:13px;line-height:1.35;opacity:.85;text-align:left;background:#3a2363;padding:10px 12px;border-radius:12px}
 .err{color:#ff8a93;min-height:20px;margin:0 0 6px;font-size:15px}.err:empty{min-height:0}

@@ -39,6 +39,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Coarse location only (~1km): the consent screen uses it to find the player's area; exact location is never requested. -->
+    <!-- Location: FINE enables a real GPS fix (accurate to tens of metres) so the player's area is correct; COARSE is the fallback. The coords are rounded to ~1km before anything is stored. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 </manifest>

@@ -41,6 +41,10 @@ let lg = await (await G(logs, '', { 'x-key': 'k' })).json(); const signup = lg.f
 assert.ok(signup && signup.ip === '203.0.113.7', 'signup is logged with its IP'); assert.ok(lg.some(x => x.ev === 'login-fail'));
 for (const k of Object.keys(r.db)) if (k.startsWith('ip:')) delete r.db[k]; // simulate the 30-day expiry
 lg = await (await G(logs, '', { 'x-key': 'k' })).json(); assert.ok(lg.every(x => x.ip === ''), 'IP is gone after expiry, the event stays');
+// Admin can clear the whole log (needs the key).
+assert.equal((await logs.POST(new Request('http://x/', { method: 'POST' }))).status, 401, 'clearing logs needs the key');
+assert.equal((await logs.POST(new Request('http://x/', { method: 'POST', headers: { 'x-key': 'k' } }))).status, 200);
+assert.equal((await (await G(logs, '', { 'x-key': 'k' })).json()).length, 0, 'logs are empty after clear');
 
 // Delete removes the account and its record, and frees the username.
 // Admin can delete any account by id (needs the admin key, not a session).

@@ -8,8 +8,12 @@ export function unlock() {
   }
   if (ac.state === 'suspended') ac.resume();
 }
-export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.6 : 0; }
-export function sleep(v) { if (ac) v ? ac.suspend() : ac.resume(); }
+export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.6 : 0; if (!v) stopNarr(); }
+export function sleep(v) { if (ac) v ? ac.suspend() : ac.resume(); if (v) stopNarr(); }
+// Story narration: a real MP3 (the opening monologue), picked by language. Honors the sound setting.
+let narr;
+export function narrate(lang) { stopNarr(); if (!on) return; narr = new Audio(`./story-${lang === 'ur' ? 'ur' : 'en'}.mp3`); narr.volume = 0.9; narr.play().catch(() => {}); }
+export function stopNarr() { if (narr) { narr.pause(); narr = null; } }
 function tone(f, t, len, vol, type = 'sine', to = f) { const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(to, s + len); g.gain.setValueAtTime(0.0001, s); g.gain.linearRampToValueAtTime(vol, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + len); o.connect(g).connect(out); o.start(s); o.stop(s + len + 0.02); }
 function hiss(freq, len, vol, q = 1) { const b = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), s = ac.currentTime; b.buffer = noise; b.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(0.0001, s + len); b.connect(f).connect(g).connect(out); b.start(s, Math.random()); b.stop(s + len); }
 const S = {

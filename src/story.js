@@ -1,5 +1,10 @@
 // Story flavour shown on the level intro card (in) and the win screen (win).
 // Indexed 0-9 to match LEVELS. Level 0 is the tutorial, so its lines rarely surface.
+// Opening story, shown as a cutscene the first time the player presses Play (with the recorded narration).
+export const INTRO = {
+  ur: ['Raat ke teen baje. Purani haveli.', 'Darwaza khula, par andar waqt ruk gaya.', 'Har tees second mein raat dobara shuru hoti hai.', 'Aur main, apne hi sayon ke saath.', 'Aaj poori haveli khali hogi.'],
+  en: ['Three in the morning. An old haveli.', 'The door opens, but inside, time has stopped.', 'Every thirty seconds the night begins again.', 'And I am not alone \u2014 my shadows repeat.', 'Tonight, the whole haveli empties.'],
+};
 export const STORY = {
   ur: [
     { in: 'Pehli baar waqt palta. Saamne khud main \u2014 mera pehla saya. Ab hum do hain.', win: 'Pehla khazana haasil. Saya muskuraya\u2026 ya woh main tha?' },

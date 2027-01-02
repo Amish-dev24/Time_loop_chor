@@ -1,7 +1,7 @@
 import '@fontsource/baloo-2/latin-600.css';
 import '@fontsource/baloo-2/latin-800.css';
 import { LEVELS } from './levels.js';
-import { STORY } from './story.js';
+import { STORY, INTRO } from './story.js';
 import { Sim, HZ, LOOP, stars } from './sim.js';
 import { View } from './scene.js';
 import * as snd from './audio.js';
@@ -42,10 +42,34 @@ const grade = () => save.data.quality === 'auto' ? STEPS[autoQ.i] : [save.data.q
 function load() { sim = new Sim(LEVELS[level], ghosts); prev = { ...sim.p }; acc = 0; view.load(sim); hud(); }
 function begin(i, quiet) {
   if (i === 0 && !save.data.tut && !quiet) return startTut();
-  tut = null; level = i; ghosts = []; go(); if (quiet || i === 0 || save.data.tips[i]) return;
+  tut = null; level = i; ghosts = [];
+  if (quiet) return go();
+  load(); // build this level's haveli so the cutscene has the right backdrop
   const tip = TIPS[save.data.lang][i], tale = STORY[save.data.lang][i];
-  mode = 'intro'; panel(`${tip ? `<div class="new">${t('naya')}</div>` : ''}<h2>${i + 1}. ${LEVELS[i][save.data.lang]}</h2>${tip ? `<div class="show">${LEGEND[[0, 1, 4, 2, 3, 2][i]]}</div>` : ''}${tale ? `<p class="tale">${tale.in}</p>` : ''}${tip ? `<p>${tip}</p>` : ''}<div class="row">${btn('start', t('start'), 1, 'play')}</div>`);
+  const afterCine = () => {
+    if (i !== 0 && tip && !save.data.tips[i]) { mode = 'intro'; panel(`<div class="new">${t('naya')}</div><h2>${i + 1}. ${LEVELS[i][save.data.lang]}</h2><div class="show">${LEGEND[[0, 1, 4, 2, 3, 2][i]]}</div><p>${tip}</p><div class="row">${btn('start', t('start'), 1, 'play')}</div>`); }
+    else go();
+  };
+  if (tale) cutscene([tale.in], { mood: moodFor(i), onDone: afterCine }); else afterCine();
 }
+let cineTimer = null, cineDone = null;
+const moodFor = i => i <= 2 ? 'calm' : i <= 5 ? 'tense' : 'dark';
+// A GTA-style cinematic: the camera drifts over the haveli while story lines fade in, with optional narration.
+function cutscene(lines, { audio = false, mood = 'calm', onDone } = {}) {
+  mode = 'cine'; stick(null); snd.stopNarr(); view.cineStart();
+  const p = $('panel'); p.className = `on cine m-${mood}`; p.scrollTop = 0;
+  p.innerHTML = `<div class="cinebar top"></div><div class="cinebar bot"></div><div class="cinelines" id="cl"></div><button class="cineskip" data-act="cine-skip">${t('skip')} \u203a</button>`;
+  hud(); if (audio) snd.narrate(save.data.lang);
+  const cl = $('cl'); let i = 0; const gap = audio ? 4600 : 2600, tail = audio ? 2800 : 1100;
+  cineDone = onDone;
+  const step = () => {
+    if (i >= lines.length) { cineTimer = setTimeout(finishCine, tail); return; }
+    const d = document.createElement('p'); d.className = 'cineline'; d.textContent = lines[i]; cl.appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
+    i++; cineTimer = setTimeout(step, gap);
+  };
+  step();
+}
+function finishCine() { clearTimeout(cineTimer); cineTimer = null; snd.stopNarr(); view.cineStop(); const cb = cineDone; cineDone = null; if (cb) cb(); }
 function startTut() { level = 0; ghosts = []; tut = 0; walked = 0; go(); }
 function go() { snd.stopNarr(); stick(null); keys.clear(); load(); mode = 'play'; panel(); aim(); autoQ.skip = 30; }
 function keep() {
@@ -83,7 +107,6 @@ function home() {
   // Account-first: on the online build, a fresh player makes or joins an account before playing (they can still skip).
   if (API && !me(save) && !save.data.guest) { after = 'menu'; return auth('signup'); }
   panel(`<h1><span>Time Loop</span><b>Chor</b></h1><p>${t('intro')}</p><div class="stack">${btn('play', t('play'), 1, 'play')}<div class="row">${btn('levels', t('levels'), 0, 'grid')}${btn('help', t('help'), 0, 'help')}${btn('settings', t('settings'), 0, 'gear')}</div>${API ? `<div class="row">${btn('records', t('records'), 0, 'cup')}${btn('idea', t('idea'), 0, 'chat')}</div>` : ''}${native() ? `<div class="row">${btn('quit', t('quit'), 0, 'out')}</div>` : ''}</div>`, 'home');
-  if (!save.data.heardStory) { save.data.heardStory = true; save.write(); snd.narrate(save.data.lang); } // opening monologue, once
 }
 // Online pages. Names come from other people, so they are always escaped.
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -158,10 +181,10 @@ function ended() {
   }
 }
 const ACT = {
-  play: () => begin(open()), records: () => records(), 'rec-prev': () => records(recLevel - 1), 'rec-next': () => records(recLevel + 1), back: () => back(), idea,
+  play: () => { if (!save.data.heardStory) { save.data.heardStory = true; save.write(); cutscene(INTRO[save.data.lang], { audio: true, mood: 'calm', onDone: () => begin(open()) }); } else begin(open()); }, 'cine-skip': finishCine, records: () => records(), 'rec-prev': () => records(recLevel - 1), 'rec-next': () => records(recLevel + 1), back: () => back(), idea,
   account: () => { after = $('board') ? recLevel : (mode === 'end' ? level : 'home'); account(); }, 'auth-signup': () => auth('signup'), 'auth-login': () => auth('login'), 'do-signup': () => doAuth('signup'), 'do-login': () => doAuth('login'), 'consent-yes': shareLocation, 'consent-no': () => { save.data.located = 'no'; save.write(); goDest(); }, reloc: () => { after = 'home'; consent(); }, guest: () => { save.data.guest = true; save.write(); home(); }, quit: () => { try { window.Capacitor?.Plugins?.App?.exitApp?.(); } catch { /* web */ } }, logout: async () => { await logout(save); save.data.guest = true; save.write(); home(); }, 'del-acct': () => panel(`<h2 class="bad">${t('delAcc')}</h2><p>${t('delAsk')}</p><div class="row">${btn('del-yes', t('delYes'), 1, 'trash')}${btn('account', t('back'), 0, 'back')}</div>`), 'del-yes': async () => { panel(`<h2>${t('load')}</h2>`); await delAccount(save); home(); },
   'idea-ok': () => { const v = $('tx').value.trim(); if (v.length < 3) return $('tx').focus(); panel(`<h2>${t('load')}</h2>`); sendIdea(save, v, VERSION).then(ok => panel(`<h2>${t(ok ? 'thanks' : 'later')}</h2><div class="row">${btn('home', t('back'), 1, 'back')}</div>`)); }, levels: () => { mode = 'menu'; tut = null; levels(); }, settings, home, help, tutorial: startTut, story: () => snd.narrate(save.data.lang), start: () => { save.data.tips[level] = true; go(); }, lv: e => begin(+e.dataset.i), resume: () => { mode = 'play'; panel(); coach(); }, again: () => { if (tut !== null && !ghosts.length) { tut = 0; walked = 0; } else if (tut !== null) tut = 3; go(); }, keep, pause,
-  undo: () => { ghosts.pop(); go(); }, restart: () => tut !== null ? startTut() : begin(level), next: () => begin(level + 1),
+  undo: () => { ghosts.pop(); go(); }, restart: () => tut !== null ? startTut() : begin(level, true), next: () => begin(level + 1),
   lang: () => { save.data.lang = save.data.lang === 'ur' ? 'en' : 'ur'; settings(); }, sound: () => { save.data.sound = !save.data.sound; snd.setSound(save.data.sound); settings(); },
   quality: () => { const q = ['auto', 'low', 'medium', 'high']; save.data.quality = q[(q.indexOf(save.data.quality) + 1) % 4]; if (save.data.quality === 'auto') { save.data.auto = null; autoQ.i = first; } applyQ(); settings(); },
 };

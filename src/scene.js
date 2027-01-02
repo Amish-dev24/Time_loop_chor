@@ -39,8 +39,10 @@ export class View {
       arrow: new THREE.SpriteMaterial({ map: t.pointer, depthTest: false }), ring: basic({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false }), laser: basic({ color: 0xff2338 }), cone: basic({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     };
     this.keep = new Set([this.mat.soft, this.mat.rich].flatMap(o => Object.values(o)).concat(Object.values(this.mat).filter(m => m.isMaterial)));
-    this.focus = new THREE.Vector3(); this.q = 'medium'; this.scale = 1; this.shake = 0; this.target = null; this.menu = true;
+    this.focus = new THREE.Vector3(); this.q = 'medium'; this.scale = 1; this.shake = 0; this.target = null; this.menu = true; this.cine = false; this.cineT = 0;
   }
+  cineStart() { this.cine = true; this.cineT = 0; }
+  cineStop() { this.cine = false; }
   setQuality(q, scale = 1) { const same = q === this.q; this.q = q; this.scale = scale; if (this.sim && !same) this.load(this.sim); this.resize(); }
   resize() {
     const w = innerWidth, h = innerHeight, Q = QUALITY[this.q];
@@ -201,6 +203,13 @@ export class View {
     sim.doors.forEach((d, i) => { const o = this.doors[i]; if (o.laser) o.move.visible = !d.open; else o.move.position.y += ((d.open ? -DOOR - 0.09 : 0) - o.move.position.y) * Math.min(1, dt * 13); });
     sim.lasers.forEach((l, i) => { const o = this.lasers[i], t = (sim.tick + l.phase) % LASER_PERIOD, soon = t > LASER_PERIOD - 30; o.beams.visible = o.halo.visible = l.on; o.warn.color.setHex(l.on ? 0xff2038 : soon && t % 10 < 5 ? 0xffc030 : 0x3a1830); });
     this.movePoints(dt, time); this.focusOn(px, pz, L.p ? Math.min(1, dt * 4) : 1);
+    // Cutscene: a slow orbit and push-in over the whole haveli, like a GTA-style cinematic.
+    if (this.cine) {
+      this.cineT += dt; const cx = (sim.w - 1) / 2, cz = (sim.h - 1) / 2, D2 = 13.6 * Math.max(1, 1.62 / this.cam.aspect);
+      const e = 1 - Math.pow(0.5, this.cineT * 0.33), ang = -0.75 + this.cineT * 0.12, dist = D2 * (1.28 - 0.32 * e), hgt = D2 * (0.98 - 0.34 * e);
+      this.cam.position.set(cx + Math.sin(ang) * dist * 0.62, hgt, cz + Math.cos(ang) * dist * 0.74); this.cam.lookAt(cx, 0.55, cz);
+      if (this.composer) this.composer.render(dt); else this.r.render(this.scene, this.cam); return;
+    }
     // A lower, closer camera than a plain top view, so faces and walls can be seen.
     const D = 13.6 * Math.max(1, 1.62 / this.cam.aspect), sway = this.menu ? Math.sin(time * 0.25) * 1.6 : 0; this.shake = Math.max(0, this.shake - dt * 2.2); const j = this.shake * this.shake * 0.35, ox = Math.sin(time * 71) * j, oz = Math.cos(time * 57) * j;
     this.cam.position.set(this.focus.x + sway + ox, D * 0.87, this.focus.z + D * 0.57 + oz); this.cam.lookAt(this.focus.x + ox, 0, this.focus.z + 0.05 + oz);
